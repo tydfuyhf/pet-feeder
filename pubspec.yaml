@@ -59,9 +59,17 @@ flutter:
   uses-material-design: true
 
   fonts:
-    - family: Pretendard Variable
+    - family: Pretendard
       fonts:
-        - asset: assets/fonts/PretendardVariable.ttf
+        - asset: assets/fonts/Pretendard-Regular.otf
+          weight: 400
+        - asset: assets/fonts/Pretendard-Medium.otf
+          weight: 500
+        - asset: assets/fonts/Pretendard-SemiBold.otf
+          weight: 600
+        - asset: assets/fonts/Pretendard-Bold.otf
+          weight: 700
+
 
   assets:
     - assets/icons/

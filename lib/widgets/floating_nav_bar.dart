@@ -59,7 +59,7 @@ class FloatingNavBar extends StatelessWidget {
             Text(
               label,
               style: TextStyle(
-                fontFamily: 'Pretendard Variable',
+                fontFamily: 'Pretendard',
                 fontSize: 13,
                 color: isSelected ? const Color(0xFF313131) : const Color(0xFF9D9D9D),
               ),
