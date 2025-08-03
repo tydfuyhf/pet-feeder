@@ -61,7 +61,6 @@ class HomeContentPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ⬆️ 상단 텍스트 영역 (좌우 35px)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 35),
             child: Column(
@@ -105,7 +104,6 @@ class HomeContentPage extends StatelessWidget {
 
           const SizedBox(height: 26),
 
-          // ⬇️ 카드 영역 (좌우 21px)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 21),
             child: Column(
@@ -156,7 +154,6 @@ class _InfoCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 제목 + > 아이콘 (SVG)
           Row(
             children: [
               Text(
@@ -169,7 +166,6 @@ class _InfoCard extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
-              const SizedBox(width: 4),
               SvgPicture.asset(
                 'assets/icons/arrow_right.svg',
                 width: 16,
