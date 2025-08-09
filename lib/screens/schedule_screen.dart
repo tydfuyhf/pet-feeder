@@ -1,9 +1,11 @@
-// lib/screens/schedule_screen.dart (수정된 코드)
+// lib/screens/schedule_screen.dart (이 코드로 전체 교체해주세요)
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import '../functions/database_helper.dart';
 import '../functions/schedule_model.dart';
-import '../functions/mqtt_handler.dart'; // MqttHandler import
+import '../functions/mqtt_handler.dart';
+import '../widgets/add_schedule_panel.dart'; // 새로 만든 패널 위젯 import
 
 class ScheduleScreen extends StatefulWidget {
   final VoidCallback onBackPressed;
@@ -33,7 +35,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Future<void> _loadSchedulesFromDb() async {
-    if (!mounted) return; // 위젯이 마운트되지 않았다면 상태 업데이트 중지
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
     });
@@ -65,13 +67,39 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   Future<void> _deleteSchedule(int id) async {
     // TODO: MQTT로 서버에 삭제 명령 보내는 로직 추가 필요
     // _mqttHandler.publishCommand('delete_schedule', {'id': id});
-    // 지금은 로컬 DB만 삭제
     try {
       await DatabaseHelper().deleteSchedule(id);
       _loadSchedulesFromDb();
     } catch (e) {
       print('Error deleting schedule: $e');
     }
+  }
+
+  // 스케줄 추가 패널(바텀 시트)을 보여주는 함수
+  void _showAddSchedulePanel() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30.0)),
+      ),
+      builder: (context) {
+        return AddSchedulePanel(
+          onScheduleAdded: (time, amount) {
+            print('새 스케줄 추가 요청: $time, $amount g');
+
+            _mqttHandler.publishCommand('add_schedule', {
+              'temp_id': 'flutter_${DateTime.now().millisecondsSinceEpoch}',
+              'time': time,
+              'amount': amount,
+            });
+
+            Navigator.pop(context);
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -95,10 +123,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () {
-                    print('Add new schedule tapped!');
-                    // TODO: 스케줄 추가 화면으로 이동하는 로직 구현
-                  },
+                  onTap: _showAddSchedulePanel, // '+' 버튼을 누르면 패널을 보여줌
                   child: const Icon(
                     Icons.add,
                     color: Color(0xFF9D9D9D),
@@ -121,7 +146,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 return _buildScheduleCard(
                   context,
                   time: schedule.time,
-                  amount: '${schedule.amount}g', // 단위 추가
+                  amount: '${schedule.amount}g',
                   onDelete: () {
                     if (schedule.id != null) {
                       _deleteSchedule(schedule.id!);
@@ -138,8 +163,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  // [오류 수정] _buildScheduleCard 함수
-  // 함수가 어떤 경우에도 Widget을 반환하도록 보장합니다.
   Widget _buildScheduleCard(
       BuildContext context, {
         required String time,
