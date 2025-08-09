@@ -1,11 +1,11 @@
-// lib/screens/home_screen.dart (수정된 코드)
+// lib/screens/home_screen.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
-import '../widgets/floating_nav_bar.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'schedule_screen.dart';
+import '../widgets/floating_nav_bar.dart';
 import '../functions/database_helper.dart';
 import '../functions/schedule_model.dart';
 import '../functions/mqtt_handler.dart';
@@ -18,22 +18,21 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 1;
-  bool _showScheduleScreen = false;
+  int _selectedIndex = 1; // 선택된 탭 (0: 알림, 1: 홈, 2: 프로필)
+  bool _showScheduleScreen = false; // 스케쥴 화면 스위치
 
-  String _nextFeedTime = '--:--';
-  int _totalDailyAmount = 0;
-  final MqttHandler _mqttHandler = MqttHandler();
+  String _nextFeedTime = '--:--'; // 다음 급식 시간
+  int _totalDailyAmount = 0; // 하루 급식량
+  final MqttHandler _mqttHandler = MqttHandler(); // MQTT 통신
 
   @override
   void initState() {
     super.initState();
 
-    // HomeScreen이 시작될 때 MQTT 연결을 시도합니다.
-    _mqttHandler.connect();
+    _mqttHandler.connect(); // MQTT 서버에 연결
 
-    _mqttHandler.schedulesUpdated.addListener(_updateDashboardData);
-    _updateDashboardData();
+    _mqttHandler.schedulesUpdated.addListener(_updateDashboardData); // 스케쥴 데이터 업데이트 리스너
+    _updateDashboardData(); // 처음에도 실행
   }
 
   @override
@@ -42,11 +41,11 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  Future<void> _updateDashboardData() async {
+  Future<void> _updateDashboardData() async { // 로컬 DB에서 스케쥴 목록 가져옴
     final List<Schedule> schedules = await DatabaseHelper().getSchedules();
     if (!mounted) return;
 
-    final int totalAmount = schedules.fold(0, (sum, item) => sum + item.amount);
+    final int totalAmount = schedules.fold(0, (sum, item) => sum + item.amount); // 목록의 모든 급식량 합산
 
     String nextTime = '--:--';
     if (schedules.isNotEmpty) {
@@ -159,18 +158,14 @@ class HomeContentPage extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 25),
-            // [수정] Row를 사용하여 이미지와 텍스트 그룹을 배치합니다.
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                // 1. 고양이 사진 (52x52 원형)
                 const CircleAvatar(
                   radius: 26, // 지름 52
                   backgroundImage: AssetImage('assets/images/cat_image_1.png'),
                 ),
-                // 2. 이미지와 텍스트 사이 간격 (10px)
                 const SizedBox(width: 10),
-                // 3. 텍스트 그룹
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -198,11 +193,11 @@ class HomeContentPage extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 4),
-                        SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: SvgPicture.asset('assets/icons/arrow_down.svg'),
-                        ),
+                        // SizedBox(
+                        //   width: 16,
+                        //   height: 16,
+                        //   child: SvgPicture.asset('assets/icons/arrow_down.svg'),
+                        // ),
                       ],
                     ),
                   ],
@@ -233,7 +228,8 @@ class HomeContentPage extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                const _InfoCard(title: '남긴 양', value: ''),
+                // [수정] 기존 _InfoCard를 새로운 _LeftoverGraphCard로 교체
+                const _LeftoverGraphCard(),
               ],
             ),
           ),
@@ -301,6 +297,77 @@ class _InfoCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _LeftoverGraphCard extends StatelessWidget {
+  const _LeftoverGraphCard();
+
+  @override
+  Widget build(BuildContext context) {
+    // InkWell로 감싸서 다른 카드들처럼 탭 효과를 줄 수 있습니다 (선택 사항).
+    return InkWell(
+      onTap: () {
+        // TODO: 그래프 상세 화면으로 이동하는 로직 추가
+        print('Graph card tapped!');
+      },
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(26, 24, 26, 24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 24,
+              offset: Offset(0, 0),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 카드 제목
+            Row(
+              children: [
+                const Text(
+                  '남긴 양',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontFamily: 'Pretendard',
+                    fontWeight: FontWeight.w400,
+                    color: Color(0xFF9D9D9D),
+                    height: 1.5,
+                  ),
+                ),
+                SvgPicture.asset(
+                  'assets/icons/arrow_right.svg',
+                  width: 16,
+                  height: 16,
+                  colorFilter: const ColorFilter.mode(Color(0xFF9D9D9D), BlendMode.srcIn),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20), // 제목과 그래프 사이 간격
+
+            // 실제 그래프가 들어갈 자리 (지금은 회색 상자로 대체)
+            Container(
+              height: 200, // 그래프의 높이
+              decoration: BoxDecoration(
+                color: Colors.grey[200],
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: const Center(
+                child: Text(
+                  '그래프 영역',
+                  style: TextStyle(color: Colors.grey),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
