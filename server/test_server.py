@@ -106,7 +106,7 @@ def simulate_leftover_feeding_event(client):
     
     while True:
         # 30초마다 한 번씩 실행
-        time.sleep(30)
+        time.sleep(120)
         
         try:
             active_schedules = [s for s in schedules if s.get("enabled")]
