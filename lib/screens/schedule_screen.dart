@@ -68,27 +68,32 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     _mqttHandler.publishCommand('delete_schedule', {'id': id});
   }
 
-  // [추가] 삭제 확인 다이얼로그를 보여주는 함수
+  // [수정된 부분]
   void _showDeleteConfirmationDialog(int id) {
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.0)),
-          title: const Text('삭제 확인', style: TextStyle(fontFamily: 'Pretendard', fontWeight: FontWeight.w600)),
+          backgroundColor: Colors.white, // 배경색을 흰색으로 변경
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30.0)),
+          title: const Text('스케쥴 삭제', style: TextStyle(fontSize: 18, fontFamily: 'Pretendard', fontWeight: FontWeight.w600)),
           content: const Text('이 스케줄을 정말로 삭제하시겠습니까?', style: TextStyle(fontFamily: 'Pretendard')),
           actions: <Widget>[
             TextButton(
-              child: const Text('취소', style: TextStyle(fontFamily: 'Pretendard', color: Colors.grey)),
+              // 버튼의 기본 패딩 제거
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
+              child: const Text('취소', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF9D9D9D),)),
               onPressed: () {
-                Navigator.of(dialogContext).pop(); // 다이얼로그 닫기
+                Navigator.of(dialogContext).pop();
               },
             ),
             TextButton(
-              child: const Text('삭제', style: TextStyle(fontFamily: 'Pretendard', color: Colors.red, fontWeight: FontWeight.w600)),
+              // 버튼의 기본 패딩 제거
+              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
+              child: const Text('삭제', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF313131), fontWeight: FontWeight.w600)),
               onPressed: () {
-                _deleteSchedule(id); // 삭제 함수 호출
-                Navigator.of(dialogContext).pop(); // 다이얼로그 닫기
+                _deleteSchedule(id);
+                Navigator.of(dialogContext).pop();
               },
             ),
           ],
@@ -167,7 +172,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   amount: '${schedule.amount}g',
                   onDelete: () {
                     if (schedule.id != null) {
-                      // [수정] 바로 삭제하는 대신 확인 다이얼로그를 띄웁니다.
                       _showDeleteConfirmationDialog(schedule.id!);
                     }
                   },
@@ -188,7 +192,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         required String amount,
         required VoidCallback onDelete,
       }) {
-    // ... 기존 카드 위젯 코드와 동일 ...
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 24.0),
       decoration: BoxDecoration(
