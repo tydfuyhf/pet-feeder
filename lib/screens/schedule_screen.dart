@@ -1,7 +1,9 @@
+// lib/screens/schedule_screen.dart (수정된 코드)
+
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart'; // SVG 아이콘을 사용하기 위해 필요
-import '../functions/database_helper.dart'; // 데이터베이스 헬퍼 import
-import '../functions/schedule_model.dart'; // 스케줄 모델 import
+import '../functions/database_helper.dart';
+import '../functions/schedule_model.dart';
+import '../functions/mqtt_handler.dart'; // MqttHandler import
 
 class ScheduleScreen extends StatefulWidget {
   final VoidCallback onBackPressed;
@@ -15,41 +17,59 @@ class ScheduleScreen extends StatefulWidget {
 class _ScheduleScreenState extends State<ScheduleScreen> {
   List<Schedule> _schedules = [];
   bool _isLoading = true;
+  final MqttHandler _mqttHandler = MqttHandler();
 
   @override
   void initState() {
     super.initState();
-    _loadSchedules();
+    _mqttHandler.schedulesUpdated.addListener(_loadSchedulesFromDb);
+    _requestSchedulesFromServer();
   }
 
-  Future<void> _loadSchedules() async {
+  @override
+  void dispose() {
+    _mqttHandler.schedulesUpdated.removeListener(_loadSchedulesFromDb);
+    super.dispose();
+  }
+
+  Future<void> _loadSchedulesFromDb() async {
+    if (!mounted) return; // 위젯이 마운트되지 않았다면 상태 업데이트 중지
     setState(() {
       _isLoading = true;
     });
     try {
-      // 수정된 부분: DatabaseHelper() 및 getSchedules() 사용
       final schedules = await DatabaseHelper().getSchedules();
-      setState(() {
-        _schedules = schedules;
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _schedules = schedules;
+          _isLoading = false;
+        });
+      }
     } catch (e) {
-      // 에러 처리 (예: 사용자에게 메시지 표시)
-      print('Error loading schedules: $e');
-      setState(() {
-        _isLoading = false;
-        // Optionally, show an error message in the UI
-      });
+      print('Error loading schedules from DB: $e');
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
+  void _requestSchedulesFromServer() {
+    setState(() {
+      _isLoading = true;
+    });
+    _mqttHandler.publishCommand('get_schedules', {});
+  }
+
   Future<void> _deleteSchedule(int id) async {
+    // TODO: MQTT로 서버에 삭제 명령 보내는 로직 추가 필요
+    // _mqttHandler.publishCommand('delete_schedule', {'id': id});
+    // 지금은 로컬 DB만 삭제
     try {
-      // 수정된 부분: DatabaseHelper() 사용
       await DatabaseHelper().deleteSchedule(id);
-      _loadSchedules(); // 스케줄 목록 새로고침
+      _loadSchedulesFromDb();
     } catch (e) {
-      // 에러 처리
       print('Error deleting schedule: $e');
     }
   }
@@ -57,16 +77,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F6F6), // Overall screen background
-      body: Column( // Use Column to place header and list
+      backgroundColor: const Color(0xFFF6F6F6),
+      body: Column(
         children: [
-          Padding( // Header (Title and Add Button) moved into the main Column
+          Padding(
             padding: const EdgeInsets.only(top: 76, left: 24.0, right: 24.0, bottom: 16.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Schedule', // 'Schedule'
+                  'Schedule',
                   style: TextStyle(
                     fontSize: 20,
                     fontFamily: 'Pretendard',
@@ -76,9 +96,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
                 GestureDetector(
                   onTap: () {
-                    // TODO: 스케줄 추가 기능 구현 (예: 새 스케줄 추가 화면으로 이동 후 _loadSchedules 호출)
                     print('Add new schedule tapped!');
-                    // 예시: _addScheduleDialog(); 또는 Navigator.push(...).then((_) => _loadSchedules());
+                    // TODO: 스케줄 추가 화면으로 이동하는 로직 구현
                   },
                   child: const Icon(
                     Icons.add,
@@ -89,43 +108,44 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ],
             ),
           ),
-          Expanded( // Make the ListView take remaining space
+          Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _schedules.isEmpty
-                    ? const Center(child: Text('등록된 스케줄이 없습니다.'))
-                    : ListView.separated(
-                        padding: const EdgeInsets.symmetric(horizontal: 21.0),
-                        itemCount: _schedules.length,
-                        itemBuilder: (context, index) {
-                          final schedule = _schedules[index];
-                          return _buildScheduleCard(
-                            context,
-                            time: schedule.time,
-                            amount: schedule.amount.toString(), // 이전에 수정한 부분 유지
-                            onDelete: () {
-                              if (schedule.id != null) {
-                                _deleteSchedule(schedule.id!);
-                              }
-                            },
-                          );
-                        },
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 16),
-                      ),
+                ? const Center(child: Text('등록된 스케줄이 없습니다.'))
+                : ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 21.0),
+              itemCount: _schedules.length,
+              itemBuilder: (context, index) {
+                final schedule = _schedules[index];
+                return _buildScheduleCard(
+                  context,
+                  time: schedule.time,
+                  amount: '${schedule.amount}g', // 단위 추가
+                  onDelete: () {
+                    if (schedule.id != null) {
+                      _deleteSchedule(schedule.id!);
+                    }
+                  },
+                );
+              },
+              separatorBuilder: (context, index) =>
+              const SizedBox(height: 16),
+            ),
           ),
         ],
       ),
     );
   }
 
+  // [오류 수정] _buildScheduleCard 함수
+  // 함수가 어떤 경우에도 Widget을 반환하도록 보장합니다.
   Widget _buildScheduleCard(
-    BuildContext context, {
-    required String time,
-    required String amount,
-    required VoidCallback onDelete,
-  }) {
-    // This is the card widget from the previous step, confirmed by the user.
+      BuildContext context, {
+        required String time,
+        required String amount,
+        required VoidCallback onDelete,
+      }) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 24.0),
       decoration: BoxDecoration(
