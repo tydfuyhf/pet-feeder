@@ -40,9 +40,9 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 16,
-        right: 16,
-        top: 12,
+        left: 26,
+        right: 26,
+        top: 20,
       ),
       child: Form(
         key: _formKey,
@@ -55,34 +55,47 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 TextButton(
+                  // [수정] 버튼의 기본 패딩과 최소 크기를 제거합니다.
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
                     '취소',
                     style: TextStyle(
                       fontFamily: 'Pretendard',
                       color: Color(0xFF9D9D9D),
-                      fontSize: 16,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ),
                 const Text(
                   '스케줄 추가',
                   style: TextStyle(
-                    fontSize: 20,
+                    fontSize: 18,
                     fontWeight: FontWeight.w600,
                     fontFamily: 'Pretendard',
                     color: Color(0xFF313131),
                   ),
                 ),
                 TextButton(
+                  // [수정] 버튼의 기본 패딩과 최소 크기를 제거합니다.
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   onPressed: _saveSchedule,
                   child: const Text(
-                    '추가하기',
+                    '확인',
                     style: TextStyle(
                       fontFamily: 'Pretendard',
-                      color: Color(0xFF9D9D9D),
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF313131),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w400,
                     ),
                   ),
                 ),
@@ -108,9 +121,8 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
               decoration: InputDecoration(
                 labelText: '급식량 (g)',
                 labelStyle: const TextStyle(fontFamily: 'Pretendard', color: Color(0xFF9D9D9D)),
-                filled: true, // 배경색을 채우도록 설정
-                fillColor: const Color(0xFFF5F5F5), // 연한 회색 배경
-                // 외곽선을 없애기 위해 BorderSide.none을 사용합니다.
+                filled: true,
+                fillColor: const Color(0xFFF0F0F0),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
                   borderSide: BorderSide.none,

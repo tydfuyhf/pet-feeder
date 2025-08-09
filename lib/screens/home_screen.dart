@@ -3,7 +3,10 @@ import 'notification_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/floating_nav_bar.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'schedule_screen.dart'; // 변경된 import 경로
+import 'schedule_screen.dart';
+import '../functions/database_helper.dart'; // 데이터베이스 헬퍼 import
+import '../functions/schedule_model.dart';  // 스케줄 모델 import
+import '../functions/mqtt_handler.dart';    // MQTT 핸들러 import
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,35 +17,109 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 1;
-  bool _showScheduleScreen = false; // 변수명 변경: _showFeedingInfoScreen -> _showScheduleScreen
+  bool _showScheduleScreen = false;
 
-  void _toggleScheduleScreenVisibility(bool show) { // 함수명 변경
-    print('Toggling Schedule Screen Visibility to: $show'); // 로그 추가
-    setState(() {
-      _showScheduleScreen = show;
-      print('_showScheduleScreen is now: $_showScheduleScreen'); // 상태 변경 후 로그 추가
-    });
-  }
-
-  late final List<Widget> _pages;
+  // [추가] 홈 화면에 표시될 데이터 상태 변수
+  String _nextFeedTime = '--:--';
+  int _totalDailyAmount = 0;
+  final MqttHandler _mqttHandler = MqttHandler();
 
   @override
   void initState() {
     super.initState();
-    _pages = [
-      const NotificationScreen(),
-      HomeContentPage(onShowFeedingInfo: () => _toggleScheduleScreenVisibility(true)), // 함수 호출 변경
-      const ProfileScreen(),
-    ];
+    // MQTT 핸들러의 스케줄 업데이트 알림을 구독하여 데이터 새로고침
+    _mqttHandler.schedulesUpdated.addListener(_updateDashboardData);
+    // 위젯이 처음 생성될 때 데이터 로드
+    _updateDashboardData();
   }
 
-  Widget _buildBody() {
-    if (_selectedIndex == 1 && _showScheduleScreen) { // 조건 변경
-      return ScheduleScreen(onBackPressed: () => _toggleScheduleScreenVisibility(false)); // 클래스명 및 함수 호출 변경
+  @override
+  void dispose() {
+    // 위젯이 사라질 때 리스너를 제거하여 메모리 누수 방지
+    _mqttHandler.schedulesUpdated.removeListener(_updateDashboardData);
+    super.dispose();
+  }
+
+  // [추가] 대시보드 데이터를 계산하고 업데이트하는 함수
+  Future<void> _updateDashboardData() async {
+    final List<Schedule> schedules = await DatabaseHelper().getSchedules();
+    if (!mounted) return; // 위젯이 화면에 없으면 중단
+
+    // 1. 하루 총 급식량 계산
+    final int totalAmount = schedules.fold(0, (sum, item) => sum + item.amount);
+
+    // 2. 다음 급식 시간 계산
+    String nextTime = '--:--';
+    if (schedules.isNotEmpty) {
+      final now = TimeOfDay.now();
+      Schedule? nextSchedule;
+
+      // 현재 시간 이후의 가장 빠른 스케줄 찾기
+      for (final schedule in schedules) {
+        final scheduleTime = TimeOfDay(
+          hour: int.parse(schedule.time.split(':')[0]),
+          minute: int.parse(schedule.time.split(':')[1]),
+        );
+        // double 변환을 통해 시간 비교
+        final nowInMinutes = now.hour * 60.0 + now.minute;
+        final scheduleInMinutes = scheduleTime.hour * 60.0 + scheduleTime.minute;
+
+        if (scheduleInMinutes > nowInMinutes) {
+          nextSchedule = schedule;
+          break;
+        }
+      }
+
+      // 만약 오늘 남은 스케줄이 없다면, 내일 첫 스케줄이 다음 급식 시간
+      nextSchedule ??= schedules.first;
+      nextTime = nextSchedule.time;
     }
+
+    // 계산된 값으로 상태 업데이트
+    setState(() {
+      _totalDailyAmount = totalAmount;
+      _nextFeedTime = nextTime;
+    });
+  }
+
+  void _toggleScheduleScreenVisibility(bool show) {
+    setState(() {
+      _showScheduleScreen = show;
+    });
+    // 스케줄 화면에서 돌아왔을 때 데이터를 새로고침
+    if (!show) {
+      _updateDashboardData();
+    }
+  }
+
+  late final List<Widget> _pages = [
+    const NotificationScreen(),
+    // [수정] HomeContentPage에 계산된 데이터 전달
+    HomeContentPage(
+      onShowFeedingInfo: () => _toggleScheduleScreenVisibility(true),
+      nextFeedTime: _nextFeedTime,
+      totalDailyAmount: _totalDailyAmount,
+    ),
+    const ProfileScreen(),
+  ];
+
+  Widget _buildBody() {
+    if (_selectedIndex == 1 && _showScheduleScreen) {
+      return ScheduleScreen(onBackPressed: () => _toggleScheduleScreenVisibility(false));
+    }
+    // [수정] IndexedStack을 사용하여 페이지 상태를 유지하고,
+    // 홈 화면으로 돌아올 때마다 _pages가 새로 생성되지 않도록 수정
     return IndexedStack(
       index: _selectedIndex,
-      children: _pages,
+      children: [
+        const NotificationScreen(),
+        HomeContentPage(
+          onShowFeedingInfo: () => _toggleScheduleScreenVisibility(true),
+          nextFeedTime: _nextFeedTime,
+          totalDailyAmount: _totalDailyAmount,
+        ),
+        const ProfileScreen(),
+      ],
     );
   }
 
@@ -63,16 +140,13 @@ class _HomeScreenState extends State<HomeScreen> {
               currentIndex: _selectedIndex,
               onItemTapped: (index) {
                 setState(() {
-                  if (index == 1) { // 홈 탭(인덱스 1)을 탭한 경우
-                    if (_showScheduleScreen) { // 조건 변경
-                      // ScheduleScreen이 현재 보이고 있다면, 이를 숨겨서 HomeContentPage로 돌아갑니다.
-                      _showScheduleScreen = false; // 변수명 변경
+                  if (index == 1) {
+                    if (_showScheduleScreen) {
+                      _toggleScheduleScreenVisibility(false);
                     }
-                  } else { // 홈 탭 이외의 다른 탭을 탭한 경우
-                    // 다른 탭으로 이동하면 항상 ScheduleScreen을 숨깁니다.
-                    _showScheduleScreen = false; // 변수명 변경
+                  } else {
+                    _showScheduleScreen = false;
                   }
-                  // 실제로 선택된 탭의 인덱스를 업데이트합니다.
                   _selectedIndex = index;
                 });
               },
@@ -84,11 +158,18 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// [수정] HomeContentPage가 데이터를 받도록 수정
 class HomeContentPage extends StatelessWidget {
-  final VoidCallback onShowFeedingInfo; // 이 콜백 이름은 그대로 두거나, onShowSchedule로 변경해도 됩니다.
-                                      // 여기서는 의미 전달을 위해 HomeContentPage가 보여줘야 할 대상이 무엇인지 명확히 하는 현재 이름을 유지합니다.
+  final VoidCallback onShowFeedingInfo;
+  final String nextFeedTime;
+  final int totalDailyAmount;
 
-  const HomeContentPage({super.key, required this.onShowFeedingInfo});
+  const HomeContentPage({
+    super.key,
+    required this.onShowFeedingInfo,
+    required this.nextFeedTime,
+    required this.totalDailyAmount,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -109,7 +190,6 @@ class HomeContentPage extends StatelessWidget {
                     fontSize: 14,
                     fontFamily: 'Pretendard',
                     fontWeight: FontWeight.w400,
-                    height: 1.4,
                   ),
                 ),
                 Row(
@@ -122,7 +202,6 @@ class HomeContentPage extends StatelessWidget {
                         fontSize: 24,
                         fontFamily: 'Pretendard',
                         fontWeight: FontWeight.w700,
-                        height: 1.3,
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -146,14 +225,16 @@ class HomeContentPage extends StatelessWidget {
                     Expanded(
                       child: InkWell(
                         onTap: onShowFeedingInfo,
-                        child: const _InfoCard(title: '다음 급식 시간', value: '19:00'),
+                        // [수정] '다음 급식 시간' 카드에 데이터 표시
+                        child: _InfoCard(title: '다음 급식 시간', value: nextFeedTime),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: InkWell(
                         onTap: onShowFeedingInfo,
-                        child: const _InfoCard(title: '하루 급식량', value: '50g'),
+                        // [수정] '하루 급식량' 카드에 데이터 표시
+                        child: _InfoCard(title: '하루 급식량', value: '${totalDailyAmount}g'),
                       ),
                     ),
                   ],
