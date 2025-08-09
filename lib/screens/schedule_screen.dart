@@ -1,11 +1,11 @@
-// lib/screens/schedule_screen.dart (이 코드로 전체 교체해주세요)
+// lib/screens/schedule_screen.dart (수정된 코드)
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import '../functions/database_helper.dart';
 import '../functions/schedule_model.dart';
 import '../functions/mqtt_handler.dart';
-import '../widgets/add_schedule_panel.dart'; // 새로 만든 패널 위젯 import
+import '../widgets/add_schedule_panel.dart';
 
 class ScheduleScreen extends StatefulWidget {
   final VoidCallback onBackPressed;
@@ -64,18 +64,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     _mqttHandler.publishCommand('get_schedules', {});
   }
 
+  // [수정된 부분]
   Future<void> _deleteSchedule(int id) async {
-    // TODO: MQTT로 서버에 삭제 명령 보내는 로직 추가 필요
-    // _mqttHandler.publishCommand('delete_schedule', {'id': id});
-    try {
-      await DatabaseHelper().deleteSchedule(id);
-      _loadSchedulesFromDb();
-    } catch (e) {
-      print('Error deleting schedule: $e');
-    }
+    print('서버에 스케줄 삭제 요청 (ID: $id)');
+    // 1. 서버에 'delete_schedule' 명령을 보냅니다.
+    _mqttHandler.publishCommand('delete_schedule', {'id': id});
+
+    // 2. 로컬 DB를 직접 수정하거나 화면을 새로고침할 필요가 없습니다.
+    //    서버가 응답으로 최신 목록을 보내주면, MqttHandler가 알아서
+    //    DB 동기화 및 화면 새로고침을 트리거하기 때문입니다.
   }
 
-  // 스케줄 추가 패널(바텀 시트)을 보여주는 함수
   void _showAddSchedulePanel() {
     showModalBottomSheet(
       context: context,
@@ -87,14 +86,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       builder: (context) {
         return AddSchedulePanel(
           onScheduleAdded: (time, amount) {
-            print('새 스케줄 추가 요청: $time, $amount g');
-
             _mqttHandler.publishCommand('add_schedule', {
               'temp_id': 'flutter_${DateTime.now().millisecondsSinceEpoch}',
               'time': time,
               'amount': amount,
             });
-
             Navigator.pop(context);
           },
         );
@@ -123,7 +119,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   ),
                 ),
                 GestureDetector(
-                  onTap: _showAddSchedulePanel, // '+' 버튼을 누르면 패널을 보여줌
+                  onTap: _showAddSchedulePanel,
                   child: const Icon(
                     Icons.add,
                     color: Color(0xFF9D9D9D),
@@ -169,6 +165,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         required String amount,
         required VoidCallback onDelete,
       }) {
+    // ... 기존 카드 위젯 코드와 동일 ...
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 24.0),
       decoration: BoxDecoration(
