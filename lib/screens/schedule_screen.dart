@@ -1,4 +1,4 @@
-// lib/screens/schedule_screen.dart (수정된 코드)
+// lib/screens/schedule_screen.dart
 
 import 'package:flutter/material.dart';
 import '../functions/database_helper.dart';
@@ -68,19 +68,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     _mqttHandler.publishCommand('delete_schedule', {'id': id});
   }
 
-  // [수정된 부분]
   void _showDeleteConfirmationDialog(int id) {
     showDialog(
       context: context,
       builder: (BuildContext dialogContext) {
         return AlertDialog(
-          backgroundColor: Colors.white, // 배경색을 흰색으로 변경
+          backgroundColor: Colors.white,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30.0)),
           title: const Text('스케쥴 삭제', style: TextStyle(fontSize: 18, fontFamily: 'Pretendard', fontWeight: FontWeight.w600)),
           content: const Text('이 스케줄을 정말로 삭제하시겠습니까?', style: TextStyle(fontFamily: 'Pretendard')),
           actions: <Widget>[
             TextButton(
-              // 버튼의 기본 패딩 제거
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
               child: const Text('취소', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF9D9D9D),)),
               onPressed: () {
@@ -88,7 +86,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               },
             ),
             TextButton(
-              // 버튼의 기본 패딩 제거
               style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
               child: const Text('삭제', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF313131), fontWeight: FontWeight.w600)),
               onPressed: () {
@@ -112,9 +109,34 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
       builder: (context) {
         return AddSchedulePanel(
-          onScheduleAdded: (time, amount) {
+          onSave: (time, amount) {
             _mqttHandler.publishCommand('add_schedule', {
               'temp_id': 'flutter_${DateTime.now().millisecondsSinceEpoch}',
+              'time': time,
+              'amount': amount,
+            });
+            Navigator.pop(context);
+          },
+        );
+      },
+    );
+  }
+
+  // [추가] 스케줄 '수정' 패널을 보여주는 함수
+  void _showEditSchedulePanel(Schedule scheduleToEdit) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(30.0)),
+      ),
+      builder: (context) {
+        return AddSchedulePanel(
+          existingSchedule: scheduleToEdit, // 기존 스케줄 데이터를 전달
+          onSave: (time, amount) {
+            _mqttHandler.publishCommand('update_schedule', {
+              'id': scheduleToEdit.id,
               'time': time,
               'amount': amount,
             });
@@ -167,13 +189,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               itemBuilder: (context, index) {
                 final schedule = _schedules[index];
                 return _buildScheduleCard(
-                  context,
-                  time: schedule.time,
-                  amount: '${schedule.amount}g',
+                  context: context,
+                  schedule: schedule, // schedule 객체 전체를 전달
                   onDelete: () {
                     if (schedule.id != null) {
                       _showDeleteConfirmationDialog(schedule.id!);
                     }
+                  },
+                  onTap: () { // 수정 패널을 띄우는 onTap 콜백
+                    _showEditSchedulePanel(schedule);
                   },
                 );
               },
@@ -186,86 +210,90 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  Widget _buildScheduleCard(
-      BuildContext context, {
-        required String time,
-        required String amount,
-        required VoidCallback onDelete,
-      }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 24.0),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFFFF),
-        borderRadius: BorderRadius.circular(30.0),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 24,
-            offset: Offset(0, 0),
-          ),
-        ],
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              color: const Color(0xFFD9D9D9),
-              borderRadius: BorderRadius.circular(26),
+  // [수정] _buildScheduleCard가 schedule 객체를 받고, onTap 콜백을 받도록 변경
+  Widget _buildScheduleCard({
+    required BuildContext context,
+    required Schedule schedule,
+    required VoidCallback onDelete,
+    required VoidCallback onTap,
+  }) {
+    return InkWell( // 카드를 탭 가능하게 InkWell로 감싸기
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(30.0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16.0, horizontal: 24.0),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFFFFF),
+          borderRadius: BorderRadius.circular(30.0),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 24,
+              offset: Offset(0, 0),
             ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Text(
-                      time,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontFamily: 'Pretendard',
-                        color: Color(0xFF313131),
-                        fontWeight: FontWeight.w600,
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD9D9D9),
+                borderRadius: BorderRadius.circular(26),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Text(
+                        schedule.time,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontFamily: 'Pretendard',
+                          color: Color(0xFF313131),
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    GestureDetector(
-                      onTap: onDelete,
-                      child: const Padding(
-                        padding: EdgeInsets.all(4.0),
-                        child: Text(
-                          '삭제',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontFamily: 'Pretendard',
-                            color: Color(0xFF9D9D9D),
-                            fontWeight: FontWeight.w400,
+                      GestureDetector(
+                        onTap: onDelete,
+                        child: const Padding(
+                          padding: EdgeInsets.all(4.0),
+                          child: Text(
+                            '삭제',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontFamily: 'Pretendard',
+                              color: Color(0xFF9D9D9D),
+                              fontWeight: FontWeight.w400,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 0),
-                Text(
-                  amount,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    fontFamily: 'Pretendard',
-                    color: Color(0xFF313131),
-                    fontWeight: FontWeight.w400,
+                    ],
                   ),
-                ),
-              ],
+                  Text(
+                    '${schedule.amount}g',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontFamily: 'Pretendard',
+                      color: Color(0xFF313131),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
