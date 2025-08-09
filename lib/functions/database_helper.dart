@@ -126,4 +126,13 @@ class DatabaseHelper {
       whereArgs: [id],
     );
   }
+
+  // lib/functions/database_helper.dart 파일에 추가할 코드
+
+  // [추가] 모든 급식 기록을 삭제하는 함수
+  Future<void> clearAllHistory() async {
+    final db = await database;
+    await db.delete('feeding_history');
+    print('All feeding history has been cleared.');
+  }
 }

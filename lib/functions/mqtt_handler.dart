@@ -1,4 +1,4 @@
-// lib/functions/mqtt_handler.dart (수정된 코드)
+// lib/functions/mqtt_handler.dart
 
 import 'package:flutter/foundation.dart'; // 올바른 경로
 import 'dart:convert';

@@ -74,6 +74,16 @@ def on_message(client, userdata, msg):
             schedules = [s for s in schedules if s.get('id') != id_to_delete]
             print(f"🗑️ 스케줄 삭제됨 (ID: {id_to_delete})")
             response_payload = {"action": "schedules_list", "schedules": schedules}
+            
+        elif action == 'update_schedule':
+            id_to_update = payload.get('id')
+            for s in schedules:
+                if s.get('id') == id_to_update:
+                    s['time'] = payload.get('time', s['time'])
+                    s['amount'] = payload.get('amount', s['amount'])
+                    print(f"🔄 스케줄 업데이트됨: {s}")
+                    break
+            response_payload = {"action": "schedules_list", "schedules": schedules}
         
         else:
             print(f"❓ 알 수 없는 액션: {action}")
@@ -81,28 +91,27 @@ def on_message(client, userdata, msg):
 
         if response_payload:
             client.publish(RESPONSE_TOPIC, json.dumps(response_payload), qos=1)
-            print(f"� 응답 발송 [토픽: {RESPONSE_TOPIC}]")
+            print(f"📢 응답 발송 [토픽: {RESPONSE_TOPIC}]")
             print(f"   내용: {response_payload}")
 
     except Exception as e:
         print(f"🚨 처리 중 에러 발생: {e}")
 
+# [추가] 주기적으로 '남은 양' 데이터를 생성하여 앱으로 전송하는 함수
 def simulate_leftover_feeding_event(client):
     """
-    [핵심 기능] 주기적으로 '급식 후 남은 양' 데이터를 생성하여 앱으로 전송하는 함수.
     실제 급식기가 급식을 완료하고 그 결과를 보고하는 상황을 시뮬레이션합니다.
     """
     global food_amount_grams, last_feed_time
     
     while True:
         # 30초마다 한 번씩 실행
-        time.sleep(30)
+        time.sleep(120)
         
         try:
-            # 테스트할 스케줄을 무작위로 하나 선택 (활성화된 스케줄 중에서)
             active_schedules = [s for s in schedules if s.get("enabled")]
             if not active_schedules:
-                continue # 활성화된 스케줄이 없으면 건너뜀
+                continue
 
             target_schedule = random.choice(active_schedules)
             scheduled_amount = target_schedule.get("amount", 0)
@@ -111,7 +120,6 @@ def simulate_leftover_feeding_event(client):
             eaten_amount = scheduled_amount - random.randint(1, 5)
             if eaten_amount < 0: eaten_amount = 0
 
-            # 남은 사료 양 업데이트
             food_amount_grams -= eaten_amount
             last_feed_time = time.strftime('%Y-%m-%d %H:%M:%S')
 
@@ -119,7 +127,7 @@ def simulate_leftover_feeding_event(client):
             history_payload = {
                 "id": target_schedule.get("id"),
                 "time": target_schedule.get("time"),
-                "weight": eaten_amount, # 'weight'는 실제 급식된 양을 의미
+                "weight": eaten_amount, # 'weight'는 실제 급식된 양
                 "food_level_grams": round(food_amount_grams, 2),
                 "timestamp": time.time()
             }
@@ -149,7 +157,7 @@ def main():
         print(f"❌ 브로커 연결 실패: {e}")
         return
 
-    # [수정] 급식 결과 시뮬레이션 스레드 실행
+    # [추가] 급식 결과 시뮬레이션 스레드 실행
     feeding_simulation_thread = threading.Thread(target=simulate_leftover_feeding_event, args=(client,), daemon=True)
     feeding_simulation_thread.start()
 
