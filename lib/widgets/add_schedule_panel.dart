@@ -1,10 +1,11 @@
 // lib/widgets/add_schedule_panel.dart
 
 import 'package:flutter/material.dart';
+import 'scrolling_time_picker.dart'; // 스크롤 피커 위젯 import
 
 // 스케줄 추가 패널 위젯
 class AddSchedulePanel extends StatefulWidget {
-  // '저장하기' 버튼을 눌렀을 때 호출될 콜백 함수
+  // '추가하기' 버튼을 눌렀을 때 호출될 콜백 함수
   final Function(String time, int amount) onScheduleAdded;
 
   const AddSchedulePanel({super.key, required this.onScheduleAdded});
@@ -21,38 +22,7 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
   // 입력 폼의 유효성 검사를 위한 키
   final _formKey = GlobalKey<FormState>();
 
-  // 시간을 선택하는 다이얼로그를 보여주는 함수
-  Future<void> _selectTime(BuildContext context) async {
-    final TimeOfDay? picked = await showTimePicker(
-      context: context,
-      initialTime: _selectedTime,
-      helpText: '시간 설정',
-      builder: (context, child) {
-        return Theme(
-          // 앱의 전체적인 톤과 맞추기
-          data: Theme.of(context).copyWith(
-            timePickerTheme: TimePickerThemeData(
-              backgroundColor: Colors.white,
-              hourMinuteShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-              dayPeriodShape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-            ),
-          ),
-          child: child!,
-        );
-      },
-    );
-    if (picked != null && picked != _selectedTime) {
-      setState(() {
-        _selectedTime = picked;
-      });
-    }
-  }
-
-  // '저장하기' 버튼을 눌렀을 때 실행되는 함수
+  // '추가하기' 버튼을 눌렀을 때 실행되는 함수
   void _saveSchedule() {
     // 입력값이 유효한지 확인
     if (_formKey.currentState!.validate()) {
@@ -70,9 +40,9 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
     return Padding(
       padding: EdgeInsets.only(
         bottom: MediaQuery.of(context).viewInsets.bottom,
-        left: 24,
-        right: 24,
-        top: 24,
+        left: 16,
+        right: 16,
+        top: 12,
       ),
       child: Form(
         key: _formKey,
@@ -80,43 +50,78 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
           mainAxisSize: MainAxisSize.min, // 내용물 크기만큼만 높이 차지
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            // 제목
-            const Text(
-              '스케줄 추가',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w600,
-                fontFamily: 'Pretendard',
-                color: Color(0xFF313131),
-              ),
+            // 헤더 UI
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text(
+                    '취소',
+                    style: TextStyle(
+                      fontFamily: 'Pretendard',
+                      color: Color(0xFF9D9D9D),
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                const Text(
+                  '스케줄 추가',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w600,
+                    fontFamily: 'Pretendard',
+                    color: Color(0xFF313131),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _saveSchedule,
+                  child: const Text(
+                    '추가하기',
+                    style: TextStyle(
+                      fontFamily: 'Pretendard',
+                      color: Color(0xFF9D9D9D),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 32),
-            // 시간 선택
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('시간 설정', style: TextStyle(fontFamily: 'Pretendard', fontSize: 16)),
-              trailing: Text(
-                _selectedTime.format(context),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, fontFamily: 'Pretendard', color: Color(0xFF313131)),
-              ),
-              onTap: () => _selectTime(context),
+            const SizedBox(height: 24),
+
+            // 시간 선택 UI
+            ScrollingTimePicker(
+              initialTime: _selectedTime,
+              onTimeChanged: (newTime) {
+                setState(() {
+                  _selectedTime = newTime;
+                });
+              },
             ),
-            const SizedBox(height: 16),
-            // 급식량 입력
+
+            const SizedBox(height: 24),
+            // 급식량 입력창 스타일
             TextFormField(
               controller: _amountController,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 labelText: '급식량 (g)',
                 labelStyle: const TextStyle(fontFamily: 'Pretendard', color: Color(0xFF9D9D9D)),
+                filled: true, // 배경색을 채우도록 설정
+                fillColor: const Color(0xFFF5F5F5), // 연한 회색 배경
+                // 외곽선을 없애기 위해 BorderSide.none을 사용합니다.
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: const BorderSide(color: Color(0xFFE0E0E0)),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide.none,
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: const BorderSide(color: Color(0xFF313131), width: 1.5),
+                  borderSide: BorderSide.none,
                 ),
               ),
               validator: (value) {
@@ -130,24 +135,6 @@ class _AddSchedulePanelState extends State<AddSchedulePanel> {
               },
             ),
             const SizedBox(height: 32),
-            // 저장하기 버튼
-            ElevatedButton(
-              onPressed: _saveSchedule,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF313131),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                elevation: 0,
-              ),
-              child: const Text(
-                '저장하기',
-                style: TextStyle(fontSize: 16, fontFamily: 'Pretendard', fontWeight: FontWeight.w600),
-              ),
-            ),
-            const SizedBox(height: 24),
           ],
         ),
       ),

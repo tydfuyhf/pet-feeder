@@ -1,7 +1,6 @@
 // lib/screens/schedule_screen.dart (수정된 코드)
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import '../functions/database_helper.dart';
 import '../functions/schedule_model.dart';
 import '../functions/mqtt_handler.dart';
@@ -64,15 +63,38 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     _mqttHandler.publishCommand('get_schedules', {});
   }
 
-  // [수정된 부분]
   Future<void> _deleteSchedule(int id) async {
     print('서버에 스케줄 삭제 요청 (ID: $id)');
-    // 1. 서버에 'delete_schedule' 명령을 보냅니다.
     _mqttHandler.publishCommand('delete_schedule', {'id': id});
+  }
 
-    // 2. 로컬 DB를 직접 수정하거나 화면을 새로고침할 필요가 없습니다.
-    //    서버가 응답으로 최신 목록을 보내주면, MqttHandler가 알아서
-    //    DB 동기화 및 화면 새로고침을 트리거하기 때문입니다.
+  // [추가] 삭제 확인 다이얼로그를 보여주는 함수
+  void _showDeleteConfirmationDialog(int id) {
+    showDialog(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20.0)),
+          title: const Text('삭제 확인', style: TextStyle(fontFamily: 'Pretendard', fontWeight: FontWeight.w600)),
+          content: const Text('이 스케줄을 정말로 삭제하시겠습니까?', style: TextStyle(fontFamily: 'Pretendard')),
+          actions: <Widget>[
+            TextButton(
+              child: const Text('취소', style: TextStyle(fontFamily: 'Pretendard', color: Colors.grey)),
+              onPressed: () {
+                Navigator.of(dialogContext).pop(); // 다이얼로그 닫기
+              },
+            ),
+            TextButton(
+              child: const Text('삭제', style: TextStyle(fontFamily: 'Pretendard', color: Colors.red, fontWeight: FontWeight.w600)),
+              onPressed: () {
+                _deleteSchedule(id); // 삭제 함수 호출
+                Navigator.of(dialogContext).pop(); // 다이얼로그 닫기
+              },
+            ),
+          ],
+        );
+      },
+    );
   }
 
   void _showAddSchedulePanel() {
@@ -145,7 +167,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   amount: '${schedule.amount}g',
                   onDelete: () {
                     if (schedule.id != null) {
-                      _deleteSchedule(schedule.id!);
+                      // [수정] 바로 삭제하는 대신 확인 다이얼로그를 띄웁니다.
+                      _showDeleteConfirmationDialog(schedule.id!);
                     }
                   },
                 );
