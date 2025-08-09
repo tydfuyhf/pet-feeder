@@ -17,7 +17,7 @@ class ProfileScreen extends StatelessWidget {
             context,
             children: [
               const Text(
-                '박상현', // 'Sanghyeon Park' in Korean
+                '박상현님', // 'Sanghyeon Park' in Korean
                 style: TextStyle(
                   fontSize: 20,
                   fontFamily: 'Pretendard',

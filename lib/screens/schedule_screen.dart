@@ -132,7 +132,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.only(top: 76, left: 24.0, right: 24.0, bottom: 16.0),
+            padding: const EdgeInsets.only(top: 76, left: 45.0, right: 45.0, bottom: 16.0),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -252,7 +252,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 0),
                 Text(
                   amount,
                   style: const TextStyle(
