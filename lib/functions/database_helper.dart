@@ -2,7 +2,7 @@
 
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
-import 'schedule_model.dart'; // Schedule 모델 import
+import 'schedule_model.dart';
 
 class DatabaseHelper {
   static final DatabaseHelper _instance = DatabaseHelper._internal();
@@ -59,6 +59,20 @@ class DatabaseHelper {
     );
   }
 
+  Future<List<Map<String, dynamic>>> getHistoryForNotifications() async {
+    final db = await database;
+    final List<Map<String, dynamic>> result = await db.rawQuery('''
+      SELECT
+        h.createdAt,
+        s.amount AS scheduledAmount,
+        h.weight AS dispensedAmount
+      FROM feeding_history h
+      INNER JOIN schedules s ON h.scheduleId = s.id
+      ORDER BY h.createdAt DESC
+    ''');
+    return result;
+  }
+
 
   // --- 스케줄(Schedule) 관련 함수들 ---
 
@@ -99,7 +113,6 @@ class DatabaseHelper {
   Future<List<Schedule>> getSchedules() async {
     final db = await database;
     final List<Map<String, dynamic>> maps = await db.query('schedules', orderBy: 'time ASC');
-
     return List.generate(maps.length, (i) {
       return Schedule.fromMap(maps[i]);
     });

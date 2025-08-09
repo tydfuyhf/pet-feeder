@@ -42,7 +42,8 @@ def on_connect(client, userdata, flags, rc, properties=None):
         print(f"❌ 연결 실패, 반환 코드: {rc}. 재연결을 시도합니다.")
 
 def on_message(client, userdata, msg):
-    global next_schedule_id, food_amount_grams, schedules, last_feed_time
+    """앱으로부터 스케줄 관리 명령을 수신했을 때 처리하는 함수"""
+    global next_schedule_id, schedules
     
     try:
         payload = json.loads(msg.payload.decode('utf-8'))
@@ -56,9 +57,7 @@ def on_message(client, userdata, msg):
         if action == 'get_schedules':
             response_payload = {"action": "schedules_list", "schedules": schedules}
 
-        # [수정된 부분]
         elif action == 'add_schedule':
-            # 1. 새 스케줄을 목록에 추가합니다.
             new_schedule = {
                 "id": next_schedule_id,
                 "time": payload.get('time'),
@@ -68,51 +67,72 @@ def on_message(client, userdata, msg):
             schedules.append(new_schedule)
             next_schedule_id += 1
             print(f"🗓️ 스케줄 추가됨: {new_schedule}")
-            
-            # 2. 'schedule_added' 응답 대신, 변경된 '전체 목록'을 다시 보냅니다.
-            #    앱은 이 메시지를 받아서 화면을 새로고침하도록 이미 구현되어 있습니다.
             response_payload = {"action": "schedules_list", "schedules": schedules}
 
         elif action == 'delete_schedule':
             id_to_delete = payload.get('id')
             schedules = [s for s in schedules if s.get('id') != id_to_delete]
             print(f"🗑️ 스케줄 삭제됨 (ID: {id_to_delete})")
-            
-            # 삭제 후에도 전체 목록을 다시 보내서 앱이 즉시 동기화되도록 합니다.
             response_payload = {"action": "schedules_list", "schedules": schedules}
+        
+        else:
+            print(f"❓ 알 수 없는 액션: {action}")
+            response_payload = {"action": "error", "message": "Unknown action"}
 
-        # 다른 action 처리 로직...
-
-        # 처리 결과를 RESPONSE_TOPIC으로 발행합니다.
-        client.publish(RESPONSE_TOPIC, json.dumps(response_payload), qos=1)
-        print(f"📢 응답 발송 [토픽: {RESPONSE_TOPIC}]")
-        print(f"   내용: {response_payload}")
+        if response_payload:
+            client.publish(RESPONSE_TOPIC, json.dumps(response_payload), qos=1)
+            print(f"� 응답 발송 [토픽: {RESPONSE_TOPIC}]")
+            print(f"   내용: {response_payload}")
 
     except Exception as e:
         print(f"🚨 처리 중 에러 발생: {e}")
 
-
-def publish_status_periodically(client):
-    # ... 기존 코드와 동일 ...
+def simulate_leftover_feeding_event(client):
+    """
+    [핵심 기능] 주기적으로 '급식 후 남은 양' 데이터를 생성하여 앱으로 전송하는 함수.
+    실제 급식기가 급식을 완료하고 그 결과를 보고하는 상황을 시뮬레이션합니다.
+    """
+    global food_amount_grams, last_feed_time
+    
     while True:
+        # 30초마다 한 번씩 실행
+        time.sleep(30)
+        
         try:
-            status_payload = {
-                "timestamp": time.time(),
-                "food_level_grams": round(food_amount_grams, 2),
-                "last_feed_time": last_feed_time,
-                "device_status": "online",
-                "active_schedules_count": len([s for s in schedules if s.get('enabled')])
-            }
-            client.publish(STATUS_TOPIC, json.dumps(status_payload), qos=1, retain=False)
-            print(f"\n📡 상태 업데이트 발송 [토픽: {STATUS_TOPIC}]")
-            print(f"   내용: {status_payload}")
-        except Exception as e:
-            print(f"🚨 상태 업데이트 중 에러 발생: {e}")
-        time.sleep(10)
+            # 테스트할 스케줄을 무작위로 하나 선택 (활성화된 스케줄 중에서)
+            active_schedules = [s for s in schedules if s.get("enabled")]
+            if not active_schedules:
+                continue # 활성화된 스케줄이 없으면 건너뜀
 
+            target_schedule = random.choice(active_schedules)
+            scheduled_amount = target_schedule.get("amount", 0)
+            
+            # 실제 먹은 양을 무작위로 생성 (예정량보다 1~5g 적게)
+            eaten_amount = scheduled_amount - random.randint(1, 5)
+            if eaten_amount < 0: eaten_amount = 0
+
+            # 남은 사료 양 업데이트
+            food_amount_grams -= eaten_amount
+            last_feed_time = time.strftime('%Y-%m-%d %H:%M:%S')
+
+            # 앱으로 보낼 급식 결과 데이터 (STATUS 토픽으로 전송)
+            history_payload = {
+                "id": target_schedule.get("id"),
+                "time": target_schedule.get("time"),
+                "weight": eaten_amount, # 'weight'는 실제 급식된 양을 의미
+                "food_level_grams": round(food_amount_grams, 2),
+                "timestamp": time.time()
+            }
+            
+            client.publish(STATUS_TOPIC, json.dumps(history_payload), qos=1)
+            print(f"\n🔔 급식 결과(남은 양) 데이터 자동 발송 [토픽: {STATUS_TOPIC}]")
+            print(f"   내용: {history_payload}")
+            print(f"   (스케줄 ID {target_schedule.get('id')}: {scheduled_amount}g 중 {eaten_amount}g 급식, {scheduled_amount - eaten_amount}g 남김)")
+
+        except Exception as e:
+            print(f"🚨 급식 결과 데이터 발송 중 에러 발생: {e}")
 
 def main():
-    # ... 기존 코드와 동일 ...
     client = paho.Client(client_id=f"test_server_{random.randint(0, 1000)}", protocol=paho.MQTTv5)
     client.on_connect = on_connect
     client.on_message = on_message
@@ -129,8 +149,9 @@ def main():
         print(f"❌ 브로커 연결 실패: {e}")
         return
 
-    status_thread = threading.Thread(target=publish_status_periodically, args=(client,), daemon=True)
-    status_thread.start()
+    # [수정] 급식 결과 시뮬레이션 스레드 실행
+    feeding_simulation_thread = threading.Thread(target=simulate_leftover_feeding_event, args=(client,), daemon=True)
+    feeding_simulation_thread.start()
 
     try:
         client.loop_forever()
