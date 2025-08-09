@@ -158,43 +158,59 @@ class HomeContentPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 35),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.symmetric(horizontal: 25),
+            // [수정] Row를 사용하여 이미지와 텍스트 그룹을 배치합니다.
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                const Text(
-                  'Untitled 1',
-                  style: TextStyle(
-                    color: Color(0xFF9D9D9D),
-                    fontSize: 14,
-                    fontFamily: 'Pretendard',
-                    fontWeight: FontWeight.w400,
-                  ),
+                // 1. 고양이 사진 (52x52 원형)
+                const CircleAvatar(
+                  radius: 26, // 지름 52
+                  backgroundImage: AssetImage('assets/images/cat_image_1.png'),
                 ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
+                // 2. 이미지와 텍스트 사이 간격 (10px)
+                const SizedBox(width: 10),
+                // 3. 텍스트 그룹
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text(
-                      '루이',
+                      'Untitled 1',
                       style: TextStyle(
-                        color: Colors.black,
-                        fontSize: 24,
+                        color: Color(0xFF9D9D9D),
+                        fontSize: 14,
                         fontFamily: 'Pretendard',
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w400,
+                        height: 1.4,
                       ),
                     ),
-                    const SizedBox(width: 4),
-                    SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: SvgPicture.asset('assets/icons/arrow_down.svg'),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        const Text(
+                          '루이',
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: 24,
+                            fontFamily: 'Pretendard',
+                            fontWeight: FontWeight.w700,
+                            height: 1.3,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: SvgPicture.asset('assets/icons/arrow_down.svg'),
+                        ),
+                      ],
                     ),
                   ],
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 30),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 21),
             child: Column(

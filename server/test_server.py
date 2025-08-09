@@ -96,7 +96,7 @@ def simulate_leftover_feeding_event(client):
     
     while True:
         # 30초마다 한 번씩 실행
-        time.sleep(30)
+        time.sleep(300)
         
         try:
             # 테스트할 스케줄을 무작위로 하나 선택 (활성화된 스케줄 중에서)

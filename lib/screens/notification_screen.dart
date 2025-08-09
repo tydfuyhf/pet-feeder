@@ -29,13 +29,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
   final List<NotificationData> _todayNotifications = [];
   final List<NotificationData> _weekNotifications = [];
 
-  // [추가] MqttHandler 인스턴스 생성
+  // MqttHandler 인스턴스 생성
   final MqttHandler _mqttHandler = MqttHandler();
 
   @override
   void initState() {
     super.initState();
-    // [추가] MqttHandler의 신호를 받으면 _loadNotifications 함수를 실행하도록 등록
+    // MqttHandler의 신호를 받으면 _loadNotifications 함수를 실행하도록 등록
     _mqttHandler.historyUpdated.addListener(_loadNotifications);
     // 화면이 처음 열릴 때 데이터 로드
     _loadNotifications();
@@ -43,12 +43,11 @@ class _NotificationScreenState extends State<NotificationScreen> {
 
   @override
   void dispose() {
-    // [추가] 화면이 사라질 때 등록을 해제하여 메모리 누수 방지
+    // 화면이 사라질 때 등록을 해제하여 메모리 누수 방지
     _mqttHandler.historyUpdated.removeListener(_loadNotifications);
     super.dispose();
   }
 
-  // [수정] 비어있던 함수 내용을 복원합니다.
   Future<void> _loadNotifications() async {
     if (!mounted) return;
     setState(() { _isLoading = true; });
@@ -93,7 +92,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     }
   }
 
-  // [수정] 비어있던 함수 내용을 복원합니다.
   String _formatTimeAgo(DateTime dateTime) {
     final difference = DateTime.now().difference(dateTime);
     if (difference.inMinutes < 1) return '방금 전';
@@ -106,13 +104,13 @@ class _NotificationScreenState extends State<NotificationScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F6F6),
-      // [수정] 비어있던 UI 로직을 복원합니다.
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
         onRefresh: _loadNotifications,
         child: ListView(
-          padding: const EdgeInsets.symmetric(horizontal: 21.0, vertical: 10.0),
+          // [수정] 하단 내비게이션 바에 가려지지 않도록 아래쪽에 충분한 패딩을 추가합니다.
+          padding: const EdgeInsets.only(left: 21.0, right: 21.0, top: 10.0, bottom: 55.0),
           children: [
             const SizedBox(height: 52),
             if (_todayNotifications.isNotEmpty) ...[
@@ -168,7 +166,6 @@ class _NotificationScreenState extends State<NotificationScreen> {
     );
   }
 
-  // [수정] 비어있던 함수 내용을 복원합니다.
   Widget _buildNotificationCard(
       BuildContext context,
       String imagePath,
