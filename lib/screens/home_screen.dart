@@ -1,12 +1,14 @@
+// lib/screens/home_screen.dart (수정된 코드)
+
 import 'package:flutter/material.dart';
 import 'notification_screen.dart';
 import 'profile_screen.dart';
 import '../widgets/floating_nav_bar.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'schedule_screen.dart';
-import '../functions/database_helper.dart'; // 데이터베이스 헬퍼 import
-import '../functions/schedule_model.dart';  // 스케줄 모델 import
-import '../functions/mqtt_handler.dart';    // MQTT 핸들러 import
+import '../functions/database_helper.dart';
+import '../functions/schedule_model.dart';
+import '../functions/mqtt_handler.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,7 +21,6 @@ class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 1;
   bool _showScheduleScreen = false;
 
-  // [추가] 홈 화면에 표시될 데이터 상태 변수
   String _nextFeedTime = '--:--';
   int _totalDailyAmount = 0;
   final MqttHandler _mqttHandler = MqttHandler();
@@ -27,40 +28,36 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // MQTT 핸들러의 스케줄 업데이트 알림을 구독하여 데이터 새로고침
+
+    // HomeScreen이 시작될 때 MQTT 연결을 시도합니다.
+    _mqttHandler.connect();
+
     _mqttHandler.schedulesUpdated.addListener(_updateDashboardData);
-    // 위젯이 처음 생성될 때 데이터 로드
     _updateDashboardData();
   }
 
   @override
   void dispose() {
-    // 위젯이 사라질 때 리스너를 제거하여 메모리 누수 방지
     _mqttHandler.schedulesUpdated.removeListener(_updateDashboardData);
     super.dispose();
   }
 
-  // [추가] 대시보드 데이터를 계산하고 업데이트하는 함수
   Future<void> _updateDashboardData() async {
     final List<Schedule> schedules = await DatabaseHelper().getSchedules();
-    if (!mounted) return; // 위젯이 화면에 없으면 중단
+    if (!mounted) return;
 
-    // 1. 하루 총 급식량 계산
     final int totalAmount = schedules.fold(0, (sum, item) => sum + item.amount);
 
-    // 2. 다음 급식 시간 계산
     String nextTime = '--:--';
     if (schedules.isNotEmpty) {
       final now = TimeOfDay.now();
       Schedule? nextSchedule;
 
-      // 현재 시간 이후의 가장 빠른 스케줄 찾기
       for (final schedule in schedules) {
         final scheduleTime = TimeOfDay(
           hour: int.parse(schedule.time.split(':')[0]),
           minute: int.parse(schedule.time.split(':')[1]),
         );
-        // double 변환을 통해 시간 비교
         final nowInMinutes = now.hour * 60.0 + now.minute;
         final scheduleInMinutes = scheduleTime.hour * 60.0 + scheduleTime.minute;
 
@@ -69,13 +66,10 @@ class _HomeScreenState extends State<HomeScreen> {
           break;
         }
       }
-
-      // 만약 오늘 남은 스케줄이 없다면, 내일 첫 스케줄이 다음 급식 시간
       nextSchedule ??= schedules.first;
       nextTime = nextSchedule.time;
     }
 
-    // 계산된 값으로 상태 업데이트
     setState(() {
       _totalDailyAmount = totalAmount;
       _nextFeedTime = nextTime;
@@ -86,29 +80,15 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _showScheduleScreen = show;
     });
-    // 스케줄 화면에서 돌아왔을 때 데이터를 새로고침
     if (!show) {
       _updateDashboardData();
     }
   }
 
-  late final List<Widget> _pages = [
-    const NotificationScreen(),
-    // [수정] HomeContentPage에 계산된 데이터 전달
-    HomeContentPage(
-      onShowFeedingInfo: () => _toggleScheduleScreenVisibility(true),
-      nextFeedTime: _nextFeedTime,
-      totalDailyAmount: _totalDailyAmount,
-    ),
-    const ProfileScreen(),
-  ];
-
   Widget _buildBody() {
     if (_selectedIndex == 1 && _showScheduleScreen) {
       return ScheduleScreen(onBackPressed: () => _toggleScheduleScreenVisibility(false));
     }
-    // [수정] IndexedStack을 사용하여 페이지 상태를 유지하고,
-    // 홈 화면으로 돌아올 때마다 _pages가 새로 생성되지 않도록 수정
     return IndexedStack(
       index: _selectedIndex,
       children: [
@@ -158,7 +138,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// [수정] HomeContentPage가 데이터를 받도록 수정
 class HomeContentPage extends StatelessWidget {
   final VoidCallback onShowFeedingInfo;
   final String nextFeedTime;
@@ -225,7 +204,6 @@ class HomeContentPage extends StatelessWidget {
                     Expanded(
                       child: InkWell(
                         onTap: onShowFeedingInfo,
-                        // [수정] '다음 급식 시간' 카드에 데이터 표시
                         child: _InfoCard(title: '다음 급식 시간', value: nextFeedTime),
                       ),
                     ),
@@ -233,7 +211,6 @@ class HomeContentPage extends StatelessWidget {
                     Expanded(
                       child: InkWell(
                         onTap: onShowFeedingInfo,
-                        // [수정] '하루 급식량' 카드에 데이터 표시
                         child: _InfoCard(title: '하루 급식량', value: '${totalDailyAmount}g'),
                       ),
                     ),

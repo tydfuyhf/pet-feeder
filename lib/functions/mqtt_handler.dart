@@ -1,13 +1,13 @@
 // lib/functions/mqtt_handler.dart (수정된 코드)
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'; // 올바른 경로
 import 'dart:convert';
 import 'dart:io';
 import 'package:mqtt_client/mqtt_client.dart';
 import 'package:mqtt_client/mqtt_server_client.dart';
 import 'database_helper.dart';
 import 'schedule_model.dart';
-import 'dart:async'; // Future.delayed를 위해 추가
+import 'dart:async';
 
 typedef ScheduleConfirmCallback = void Function(String? tempId, int newId, String time, int amount);
 
@@ -20,7 +20,10 @@ class MqttHandler with ChangeNotifier {
 
   MqttServerClient? client;
   final dbHelper = DatabaseHelper();
+
   final ValueNotifier<bool> schedulesUpdated = ValueNotifier<bool>(false);
+  final ValueNotifier<bool> historyUpdated = ValueNotifier<bool>(false);
+
   ScheduleConfirmCallback? onScheduleConfirmed;
 
   static const String statusTopic = 'feeder/ESP_FEEDER_01/status';
@@ -76,7 +79,13 @@ class MqttHandler with ChangeNotifier {
 
         print('EXAMPLE::Received message: $parsedData from topic: $topic');
 
-        if (topic == responseTopic) {
+        if (topic == statusTopic) {
+          dbHelper.insertHistory(parsedData).then((_) {
+            historyUpdated.value = !historyUpdated.value;
+            print('History updated signal sent.');
+          });
+        }
+        else if (topic == responseTopic) {
           final action = parsedData['action'];
           if (action == 'schedules_list') {
             final List<dynamic> scheduleMaps = parsedData['schedules'];
@@ -89,11 +98,10 @@ class MqttHandler with ChangeNotifier {
               schedulesUpdated.value = !schedulesUpdated.value;
             });
           }
-          // 다른 응답 처리 로직...
         }
       });
     } else {
-      print('EXAMPLE::ERROR MQTT client connection failed - disconnecting, status is ${client!.connectionStatus}');
+      print('EXAMPLE::ERROR MQTT client connection failed');
       client!.disconnect();
     }
   }
@@ -101,7 +109,6 @@ class MqttHandler with ChangeNotifier {
   void publishCommand(String action, Map<String, dynamic> payload) {
     if (client == null || client!.connectionStatus?.state != MqttConnectionState.connected) {
       print('Error: MQTT client is not connected. Attempting to connect and retry...');
-      // [오류 수정] 연결이 안되어있을 경우, 연결을 시도하고 2초 후 다시 이 함수를 호출합니다.
       connect().then((_) {
         Future.delayed(const Duration(seconds: 2), () {
           publishCommand(action, payload);
@@ -128,5 +135,7 @@ class MqttHandler with ChangeNotifier {
 
   void onConnected() {
     print('EXAMPLE::OnConnected client callback - Client connection was successful');
+    print('Requesting initial schedule list...');
+    publishCommand('get_schedules', {});
   }
 }
