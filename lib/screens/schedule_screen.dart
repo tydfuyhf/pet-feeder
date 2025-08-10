@@ -24,7 +24,9 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   void initState() {
     super.initState();
     _mqttHandler.schedulesUpdated.addListener(_loadSchedulesFromDb);
-    _requestSchedulesFromServer();
+
+    // [수정] 초기 로딩 로직 변경
+    _initialLoad();
   }
 
   @override
@@ -33,8 +35,17 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     super.dispose();
   }
 
+  // [추가] 초기 데이터 로드를 위한 새로운 함수
+  Future<void> _initialLoad() async {
+    // 1. 먼저 로컬 DB에서 데이터를 불러와 화면에 즉시 표시합니다.
+    await _loadSchedulesFromDb();
+    // 2. 그 다음, 백그라운드에서 서버에 최신 데이터를 요청합니다.
+    _requestSchedulesFromServer();
+  }
+
   Future<void> _loadSchedulesFromDb() async {
     if (!mounted) return;
+    // 이 함수가 호출될 때만 로딩 인디케이터를 보여줍니다.
     setState(() {
       _isLoading = true;
     });
@@ -43,7 +54,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       if (mounted) {
         setState(() {
           _schedules = schedules;
-          _isLoading = false;
+          _isLoading = false; // 데이터 로드가 끝나면 로딩 상태 해제
         });
       }
     } catch (e) {
@@ -56,10 +67,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
   }
 
+  // [수정] 서버 요청 함수에서 로딩 상태를 직접 제어하지 않도록 변경
   void _requestSchedulesFromServer() {
-    setState(() {
-      _isLoading = true;
-    });
+    // 이 함수는 단순히 서버에 명령을 보내는 역할만 합니다.
+    // UI 로딩 상태는 _loadSchedulesFromDb 함수가 관리합니다.
     _mqttHandler.publishCommand('get_schedules', {});
   }
 
@@ -122,7 +133,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  // [추가] 스케줄 '수정' 패널을 보여주는 함수
   void _showEditSchedulePanel(Schedule scheduleToEdit) {
     showModalBottomSheet(
       context: context,
@@ -133,7 +143,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
       builder: (context) {
         return AddSchedulePanel(
-          existingSchedule: scheduleToEdit, // 기존 스케줄 데이터를 전달
+          existingSchedule: scheduleToEdit,
           onSave: (time, amount) {
             _mqttHandler.publishCommand('update_schedule', {
               'id': scheduleToEdit.id,
@@ -190,13 +200,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 final schedule = _schedules[index];
                 return _buildScheduleCard(
                   context: context,
-                  schedule: schedule, // schedule 객체 전체를 전달
+                  schedule: schedule,
                   onDelete: () {
                     if (schedule.id != null) {
                       _showDeleteConfirmationDialog(schedule.id!);
                     }
                   },
-                  onTap: () { // 수정 패널을 띄우는 onTap 콜백
+                  onTap: () {
                     _showEditSchedulePanel(schedule);
                   },
                 );
@@ -210,14 +220,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  // [수정] _buildScheduleCard가 schedule 객체를 받고, onTap 콜백을 받도록 변경
   Widget _buildScheduleCard({
     required BuildContext context,
     required Schedule schedule,
     required VoidCallback onDelete,
     required VoidCallback onTap,
   }) {
-    return InkWell( // 카드를 탭 가능하게 InkWell로 감싸기
+    return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(30.0),
       child: Container(

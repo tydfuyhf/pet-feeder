@@ -228,7 +228,6 @@ class HomeContentPage extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                // [수정] 기존 _InfoCard를 새로운 _LeftoverGraphCard로 교체
                 const _LeftoverGraphCard(),
               ],
             ),
@@ -307,7 +306,6 @@ class _LeftoverGraphCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // InkWell로 감싸서 다른 카드들처럼 탭 효과를 줄 수 있습니다 (선택 사항).
     return InkWell(
       onTap: () {
         // TODO: 그래프 상세 화면으로 이동하는 로직 추가
@@ -350,9 +348,8 @@ class _LeftoverGraphCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 20), // 제목과 그래프 사이 간격
+            const SizedBox(height: 20),
 
-            // 실제 그래프가 들어갈 자리 (지금은 회색 상자로 대체)
             Container(
               height: 200, // 그래프의 높이
               decoration: BoxDecoration(
