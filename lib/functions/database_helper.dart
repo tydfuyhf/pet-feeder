@@ -100,7 +100,8 @@ class DatabaseHelper {
     return Schedule(id: id, time: schedule.time, amount: schedule.amount);
   }
 
-  Future<void> updateSchedule(Schedule schedule) async {
+  // [수정] updateSchedule 함수가 수정된 객체를 반환하도록 변경
+  Future<Schedule> updateSchedule(Schedule schedule) async {
     final db = await database;
     await db.update(
       'schedules',
@@ -108,6 +109,7 @@ class DatabaseHelper {
       where: 'id = ?',
       whereArgs: [schedule.id],
     );
+    return schedule;
   }
 
   Future<List<Schedule>> getSchedules() async {

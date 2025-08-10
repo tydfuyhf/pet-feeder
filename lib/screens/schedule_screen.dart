@@ -19,10 +19,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   List<Schedule> _schedules = [];
   bool _isLoading = true;
   final MqttHandler _mqttHandler = MqttHandler();
+  final dbHelper = DatabaseHelper(); // DB 헬퍼 인스턴스화
 
   @override
   void initState() {
     super.initState();
+    // [수정] 서버로부터 전체 목록을 받았을 때만 DB를 다시 읽도록 리스너 유지
     _mqttHandler.schedulesUpdated.addListener(_loadSchedulesFromDb);
     _initialLoad();
   }
@@ -35,14 +37,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
   Future<void> _initialLoad() async {
     await _loadSchedulesFromDb();
-    _requestSchedulesFromServer();
+    // 앱 시작 시 한 번만 서버에 목록 요청
+    _mqttHandler.publishCommand('get_schedules', {});
   }
 
   Future<void> _loadSchedulesFromDb() async {
     if (!mounted) return;
     setState(() { _isLoading = true; });
     try {
-      final schedules = await DatabaseHelper().getSchedules();
+      final schedules = await dbHelper.getSchedules();
       if (mounted) {
         setState(() {
           _schedules = schedules;
@@ -55,12 +58,15 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
   }
 
-  void _requestSchedulesFromServer() {
-    _mqttHandler.publishCommand('get_schedules', {});
-  }
-
+  // [수정] 삭제 함수 (낙관적 UI)
   Future<void> _deleteSchedule(int id) async {
-    // 삭제 action은 'delete_schedule'로 동일하므로 수정 없음
+    // 1. UI에서 즉시 제거
+    setState(() {
+      _schedules.removeWhere((s) => s.id == id);
+    });
+    // 2. 로컬 DB에서 삭제
+    await dbHelper.deleteSchedule(id);
+    // 3. 백그라운드에서 서버에 명령 전송
     _mqttHandler.publishCommand('delete_schedule', {'id': id});
   }
 
@@ -91,6 +97,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
+  // [수정] 추가 패널 (낙관적 UI)
   void _showAddSchedulePanel() {
     showModalBottomSheet(
       context: context,
@@ -101,20 +108,29 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
       builder: (context) {
         return AddSchedulePanel(
-          onSave: (time, amount) {
-            // [수정] action 값을 'set_schedule'로 변경
+          onSave: (time, amount) async {
+            Navigator.pop(context); // 패널 먼저 닫기
+            final newScheduleData = Schedule(time: time, amount: amount);
+            // 1. 로컬 DB에 먼저 추가하고, ID가 부여된 객체를 돌려받음
+            final savedSchedule = await dbHelper.insertSchedule(newScheduleData);
+            // 2. UI에 즉시 추가
+            setState(() {
+              _schedules.add(savedSchedule);
+              _schedules.sort((a, b) => a.time.compareTo(b.time)); // 시간순 정렬
+            });
+            // 3. 백그라운드에서 서버에 명령 전송
             _mqttHandler.publishCommand('set_schedule', {
-              'temp_id': 'flutter_${DateTime.now().millisecondsSinceEpoch}',
+              'temp_id': 'flutter_${savedSchedule.id}', // 임시 ID로 로컬 DB ID 사용
               'time': time,
               'amount': amount,
             });
-            Navigator.pop(context);
           },
         );
       },
     );
   }
 
+  // [수정] 수정 패널 (낙관적 UI)
   void _showEditSchedulePanel(Schedule scheduleToEdit) {
     showModalBottomSheet(
       context: context,
@@ -126,14 +142,25 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       builder: (context) {
         return AddSchedulePanel(
           existingSchedule: scheduleToEdit,
-          onSave: (time, amount) {
-            // [수정] action 값을 'set_schedule'로 변경
+          onSave: (time, amount) async {
+            Navigator.pop(context);
+            final updatedScheduleData = Schedule(id: scheduleToEdit.id, time: time, amount: amount);
+            // 1. 로컬 DB 수정
+            await dbHelper.updateSchedule(updatedScheduleData);
+            // 2. UI에서 해당 항목 찾아 즉시 수정
+            setState(() {
+              final index = _schedules.indexWhere((s) => s.id == scheduleToEdit.id);
+              if (index != -1) {
+                _schedules[index] = updatedScheduleData;
+                _schedules.sort((a, b) => a.time.compareTo(b.time)); // 시간순 정렬
+              }
+            });
+            // 3. 백그라운드에서 서버에 명령 전송
             _mqttHandler.publishCommand('set_schedule', {
               'id': scheduleToEdit.id,
               'time': time,
               'amount': amount,
             });
-            Navigator.pop(context);
           },
         );
       },
