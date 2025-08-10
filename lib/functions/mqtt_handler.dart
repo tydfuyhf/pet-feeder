@@ -1,6 +1,6 @@
 // lib/functions/mqtt_handler.dart
 
-import 'package:flutter/foundation.dart'; // 올바른 경로
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:mqtt_client/mqtt_client.dart';
@@ -34,7 +34,6 @@ class MqttHandler with ChangeNotifier {
     if (client != null &&
         (client!.connectionStatus!.state == MqttConnectionState.connected ||
             client!.connectionStatus!.state == MqttConnectionState.connecting)) {
-      print('MQTT client is already connected or connecting.');
       return;
     }
 
@@ -82,19 +81,22 @@ class MqttHandler with ChangeNotifier {
         if (topic == statusTopic) {
           dbHelper.insertHistory(parsedData).then((_) {
             historyUpdated.value = !historyUpdated.value;
-            print('History updated signal sent.');
           });
         }
         else if (topic == responseTopic) {
           final action = parsedData['action'];
+
+          // [수정] 서버가 보내는 'schedules_list' 응답을 여기서 처리합니다.
           if (action == 'schedules_list') {
             final List<dynamic> scheduleMaps = parsedData['schedules'];
             final List<Schedule> schedules = scheduleMaps
                 .map((map) => Schedule.fromMap(map as Map<String, dynamic>))
                 .toList();
 
+            // 1. DB를 최신 목록으로 동기화합니다.
             dbHelper.syncSchedules(schedules).then((_) {
               print('Database synced with server schedules.');
+              // 2. ScheduleScreen에 화면을 새로고침하라는 신호를 보냅니다.
               schedulesUpdated.value = !schedulesUpdated.value;
             });
           }
@@ -135,7 +137,6 @@ class MqttHandler with ChangeNotifier {
 
   void onConnected() {
     print('EXAMPLE::OnConnected client callback - Client connection was successful');
-    print('Requesting initial schedule list...');
     publishCommand('get_schedules', {});
   }
 }
