@@ -24,8 +24,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   void initState() {
     super.initState();
     _mqttHandler.schedulesUpdated.addListener(_loadSchedulesFromDb);
-
-    // [수정] 초기 로딩 로직 변경
     _initialLoad();
   }
 
@@ -35,47 +33,34 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     super.dispose();
   }
 
-  // [추가] 초기 데이터 로드를 위한 새로운 함수
   Future<void> _initialLoad() async {
-    // 1. 먼저 로컬 DB에서 데이터를 불러와 화면에 즉시 표시합니다.
     await _loadSchedulesFromDb();
-    // 2. 그 다음, 백그라운드에서 서버에 최신 데이터를 요청합니다.
     _requestSchedulesFromServer();
   }
 
   Future<void> _loadSchedulesFromDb() async {
     if (!mounted) return;
-    // 이 함수가 호출될 때만 로딩 인디케이터를 보여줍니다.
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() { _isLoading = true; });
     try {
       final schedules = await DatabaseHelper().getSchedules();
       if (mounted) {
         setState(() {
           _schedules = schedules;
-          _isLoading = false; // 데이터 로드가 끝나면 로딩 상태 해제
+          _isLoading = false;
         });
       }
     } catch (e) {
       print('Error loading schedules from DB: $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) { setState(() { _isLoading = false; }); }
     }
   }
 
-  // [수정] 서버 요청 함수에서 로딩 상태를 직접 제어하지 않도록 변경
   void _requestSchedulesFromServer() {
-    // 이 함수는 단순히 서버에 명령을 보내는 역할만 합니다.
-    // UI 로딩 상태는 _loadSchedulesFromDb 함수가 관리합니다.
     _mqttHandler.publishCommand('get_schedules', {});
   }
 
   Future<void> _deleteSchedule(int id) async {
-    print('서버에 스케줄 삭제 요청 (ID: $id)');
+    // 삭제 action은 'delete_schedule'로 동일하므로 수정 없음
     _mqttHandler.publishCommand('delete_schedule', {'id': id});
   }
 
@@ -90,14 +75,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           content: const Text('이 스케줄을 정말로 삭제하시겠습니까?', style: TextStyle(fontFamily: 'Pretendard')),
           actions: <Widget>[
             TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
               child: const Text('취소', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF9D9D9D),)),
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-              },
+              onPressed: () => Navigator.of(dialogContext).pop(),
             ),
             TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
               child: const Text('삭제', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF313131), fontWeight: FontWeight.w600)),
               onPressed: () {
                 _deleteSchedule(id);
@@ -121,7 +102,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       builder: (context) {
         return AddSchedulePanel(
           onSave: (time, amount) {
-            _mqttHandler.publishCommand('add_schedule', {
+            // [수정] action 값을 'set_schedule'로 변경
+            _mqttHandler.publishCommand('set_schedule', {
               'temp_id': 'flutter_${DateTime.now().millisecondsSinceEpoch}',
               'time': time,
               'amount': amount,
@@ -145,7 +127,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
         return AddSchedulePanel(
           existingSchedule: scheduleToEdit,
           onSave: (time, amount) {
-            _mqttHandler.publishCommand('update_schedule', {
+            // [수정] action 값을 'set_schedule'로 변경
+            _mqttHandler.publishCommand('set_schedule', {
               'id': scheduleToEdit.id,
               'time': time,
               'amount': amount,

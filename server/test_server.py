@@ -42,7 +42,6 @@ def on_connect(client, userdata, flags, rc, properties=None):
         print(f"❌ 연결 실패, 반환 코드: {rc}. 재연결을 시도합니다.")
 
 def on_message(client, userdata, msg):
-    """앱으로부터 스케줄 관리 명령을 수신했을 때 처리하는 함수"""
     global next_schedule_id, schedules
     
     try:
@@ -57,32 +56,41 @@ def on_message(client, userdata, msg):
         if action == 'get_schedules':
             response_payload = {"action": "schedules_list", "schedules": schedules}
 
-        elif action == 'add_schedule':
-            new_schedule = {
-                "id": next_schedule_id,
-                "time": payload.get('time'),
-                "amount": payload.get('amount'),
-                "enabled": True
-            }
-            schedules.append(new_schedule)
-            next_schedule_id += 1
-            print(f"🗓️ 스케줄 추가됨: {new_schedule}")
+        # [수정] 'add_schedule'과 'update_schedule'을 'set_schedule'로 통합
+        elif action == 'set_schedule':
+            schedule_id = payload.get('id')
+            
+            if schedule_id is None:
+                # ID가 없으면 '추가'로 처리
+                new_schedule = {
+                    "id": next_schedule_id,
+                    "time": payload.get('time'),
+                    "amount": payload.get('amount'),
+                    "enabled": True
+                }
+                schedules.append(new_schedule)
+                next_schedule_id += 1
+                print(f"🗓️ 스케줄 추가됨: {new_schedule}")
+            else:
+                # ID가 있으면 '수정'으로 처리
+                updated = False
+                for s in schedules:
+                    if s.get('id') == schedule_id:
+                        s['time'] = payload.get('time', s['time'])
+                        s['amount'] = payload.get('amount', s['amount'])
+                        updated = True
+                        print(f"🔄 스케줄 업데이트됨: {s}")
+                        break
+                if not updated:
+                    print(f"⚠️ 스케줄 ID {schedule_id}를 찾을 수 없어 업데이트 실패.")
+            
+            # 추가/수정 후에는 항상 최신 전체 목록을 응답
             response_payload = {"action": "schedules_list", "schedules": schedules}
 
         elif action == 'delete_schedule':
             id_to_delete = payload.get('id')
             schedules = [s for s in schedules if s.get('id') != id_to_delete]
             print(f"🗑️ 스케줄 삭제됨 (ID: {id_to_delete})")
-            response_payload = {"action": "schedules_list", "schedules": schedules}
-            
-        elif action == 'update_schedule':
-            id_to_update = payload.get('id')
-            for s in schedules:
-                if s.get('id') == id_to_update:
-                    s['time'] = payload.get('time', s['time'])
-                    s['amount'] = payload.get('amount', s['amount'])
-                    print(f"🔄 스케줄 업데이트됨: {s}")
-                    break
             response_payload = {"action": "schedules_list", "schedules": schedules}
         
         else:
