@@ -24,7 +24,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   void initState() {
     super.initState();
     _mqttHandler.schedulesUpdated.addListener(_loadSchedulesFromDb);
-    _requestSchedulesFromServer();
+    _initialLoad();
   }
 
   @override
@@ -33,11 +33,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     super.dispose();
   }
 
+  Future<void> _initialLoad() async {
+    await _loadSchedulesFromDb();
+    _requestSchedulesFromServer();
+  }
+
   Future<void> _loadSchedulesFromDb() async {
     if (!mounted) return;
-    setState(() {
-      _isLoading = true;
-    });
+    setState(() { _isLoading = true; });
     try {
       final schedules = await DatabaseHelper().getSchedules();
       if (mounted) {
@@ -48,23 +51,16 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       }
     } catch (e) {
       print('Error loading schedules from DB: $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      if (mounted) { setState(() { _isLoading = false; }); }
     }
   }
 
   void _requestSchedulesFromServer() {
-    setState(() {
-      _isLoading = true;
-    });
     _mqttHandler.publishCommand('get_schedules', {});
   }
 
   Future<void> _deleteSchedule(int id) async {
-    print('서버에 스케줄 삭제 요청 (ID: $id)');
+    // 삭제 action은 'delete_schedule'로 동일하므로 수정 없음
     _mqttHandler.publishCommand('delete_schedule', {'id': id});
   }
 
@@ -79,14 +75,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
           content: const Text('이 스케줄을 정말로 삭제하시겠습니까?', style: TextStyle(fontFamily: 'Pretendard')),
           actions: <Widget>[
             TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
               child: const Text('취소', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF9D9D9D),)),
-              onPressed: () {
-                Navigator.of(dialogContext).pop();
-              },
+              onPressed: () => Navigator.of(dialogContext).pop(),
             ),
             TextButton(
-              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8)),
               child: const Text('삭제', style: TextStyle(fontFamily: 'Pretendard', color: Color(0xFF313131), fontWeight: FontWeight.w600)),
               onPressed: () {
                 _deleteSchedule(id);
@@ -110,7 +102,8 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       builder: (context) {
         return AddSchedulePanel(
           onSave: (time, amount) {
-            _mqttHandler.publishCommand('add_schedule', {
+            // [수정] action 값을 'set_schedule'로 변경
+            _mqttHandler.publishCommand('set_schedule', {
               'temp_id': 'flutter_${DateTime.now().millisecondsSinceEpoch}',
               'time': time,
               'amount': amount,
@@ -122,7 +115,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  // [추가] 스케줄 '수정' 패널을 보여주는 함수
   void _showEditSchedulePanel(Schedule scheduleToEdit) {
     showModalBottomSheet(
       context: context,
@@ -133,9 +125,10 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       ),
       builder: (context) {
         return AddSchedulePanel(
-          existingSchedule: scheduleToEdit, // 기존 스케줄 데이터를 전달
+          existingSchedule: scheduleToEdit,
           onSave: (time, amount) {
-            _mqttHandler.publishCommand('update_schedule', {
+            // [수정] action 값을 'set_schedule'로 변경
+            _mqttHandler.publishCommand('set_schedule', {
               'id': scheduleToEdit.id,
               'time': time,
               'amount': amount,
@@ -190,13 +183,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 final schedule = _schedules[index];
                 return _buildScheduleCard(
                   context: context,
-                  schedule: schedule, // schedule 객체 전체를 전달
+                  schedule: schedule,
                   onDelete: () {
                     if (schedule.id != null) {
                       _showDeleteConfirmationDialog(schedule.id!);
                     }
                   },
-                  onTap: () { // 수정 패널을 띄우는 onTap 콜백
+                  onTap: () {
                     _showEditSchedulePanel(schedule);
                   },
                 );
@@ -210,14 +203,13 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  // [수정] _buildScheduleCard가 schedule 객체를 받고, onTap 콜백을 받도록 변경
   Widget _buildScheduleCard({
     required BuildContext context,
     required Schedule schedule,
     required VoidCallback onDelete,
     required VoidCallback onTap,
   }) {
-    return InkWell( // 카드를 탭 가능하게 InkWell로 감싸기
+    return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(30.0),
       child: Container(
